@@ -274,7 +274,7 @@ shellcheck = "0.12.0"
 
 [tools."pipx:copier"]
 version = "9.19.1"
-with = ["jinja2-shell-extension==2.1.0"]
+with = ["jinja2-shell-extension==2.1.1"]
 
 [tools."pipx:pytest"]
 version = "9.2.0"
