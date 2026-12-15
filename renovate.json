@@ -6,7 +6,7 @@
     "helpers:pinGitHubActionDigests"
   ],
   "schedule": [
-    "* * 1 * *"
+    "at any time"
   ],
   "prConcurrentLimit": 0,
   "prHourlyLimit": 0,
@@ -257,15 +257,27 @@
     },
     {
       "description": "Leave git-sourced pipx tools to their custom manager, whose loose versioning can compare fork tags",
-      "matchManagers": ["mise"],
-      "matchDepNames": ["/^pipx:git\\+/"],
+      "matchManagers": [
+        "mise"
+      ],
+      "matchDepNames": [
+        "/^pipx:git\\+/"
+      ],
       "enabled": false
     },
     {
       "description": "Group GitHub Actions' minor, patch, and digest updates into one PR. The action depType leaves out mise-action's version input, which Renovate reads as jdx/mise and updates with mise's other pins",
-      "matchManagers": ["github-actions"],
-      "matchDepTypes": ["action"],
-      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepTypes": [
+        "action"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ],
       "commitMessageExtra": "",
       "groupName": "GitHub Actions"
     },
@@ -293,7 +305,10 @@
         "shellcheck",
         "tombi-toml/tombi"
       ],
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
       "commitMessageExtra": "",
       "groupName": "linters"
     },
@@ -313,18 +328,25 @@
         "pytest-xdist",
         "pyyaml"
       ],
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
       "commitMessageExtra": "",
       "groupName": "test dependencies"
     },
     {
       "description": "Use standard major version numbers for Azure Pipelines",
-      "matchDatasources": ["azure-pipelines-tasks"],
+      "matchDatasources": [
+        "azure-pipelines-tasks"
+      ],
       "extractVersion": "^(?<version>\\d+)"
     },
     {
       "description": "Exempt Azure Pipelines tasks from minimumReleaseAge, since their datasource has no release timestamps and would otherwise hold every update back",
-      "matchDatasources": ["azure-pipelines-tasks"],
+      "matchDatasources": [
+        "azure-pipelines-tasks"
+      ],
       "minimumReleaseAge": null
     },
     {
@@ -340,6 +362,30 @@
       "allowedVersions": "!/^\\d+\\.\\d+\\.0$/",
       "groupName": "Python (mise tool pin)",
       "groupSlug": "mise-python"
+    },
+    {
+      "matchPackageNames": [
+        "/.*/"
+      ],
+      "enabled": false
+    },
+    {
+      "matchDepNames": [
+        "aqua:crate-ci/typos"
+      ],
+      "enabled": true
+    },
+    {
+      "matchDepNames": [
+        "jinja2-shell-extension"
+      ],
+      "enabled": true
+    },
+    {
+      "matchFileNames": [
+        "requirements.txt"
+      ],
+      "enabled": true
     }
   ],
   "customManagers": [
