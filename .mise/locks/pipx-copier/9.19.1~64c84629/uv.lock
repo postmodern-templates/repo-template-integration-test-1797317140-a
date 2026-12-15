@@ -7,7 +7,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-14T06:46:33.3506578Z"
+exclude-newer = "2026-12-14T06:49:29.781286097Z"
 
 [[package]]
 name = "annotated-types"
@@ -101,14 +101,14 @@ wheels = [
 
 [[package]]
 name = "jinja2-shell-extension"
-version = "2.1.0"
+version = "2.1.1"
 source = { registry = "https://pypi.org/simple/" }
 dependencies = [
     { name = "jinja2" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8c/9f/60bd070a8209a032135b9435b0088a876d3b0a9a9b23936a3f4227f0315c/jinja2_shell_extension-2.1.0.tar.gz", hash = "sha256:9175781860bbb86408fcd54c1ccebe6ee9cea6736a7b40d1299b2883aea90aa8", size = 3745, upload-time = "2024-11-25T11:47:47.147Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ef/bd/7c380742734e792cf33bfe103df14c0b0454ce3f7b7b24490c687f40d47b/jinja2_shell_extension-2.1.1.tar.gz", hash = "sha256:4700d2861d76c58769cb106e36a81e8a9cf4f2ee901c24c9e193a458c7f30d9f", size = 3916, upload-time = "2025-05-26T17:49:28.036Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/12/32/d4ebd3c8dcd922f43d658234d5ac395a1350ccd8a4f4efd22e2b8dc95884/jinja2_shell_extension-2.1.0-py3-none-any.whl", hash = "sha256:c24b6d7bba2bd704abbd0598d44efb7196ab23015eca9e72c461d158209aa400", size = 3714, upload-time = "2024-11-25T11:47:45.579Z" },
+    { url = "https://files.pythonhosted.org/packages/16/00/91f85dcceb09c28e112c609ba00aaff42aecaeca803f088c0ca1c67e18ff/jinja2_shell_extension-2.1.1-py3-none-any.whl", hash = "sha256:fae7a2141f5ed12de85d14f0bfbbd2989b7c26db779e6665b692fc21fb020dcb", size = 3785, upload-time = "2025-05-26T17:49:26.85Z" },
 ]
 
 [[package]]
@@ -266,7 +266,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "copier", specifier = "==9.19.1" },
-    { name = "jinja2-shell-extension", specifier = "==2.1.0" },
+    { name = "jinja2-shell-extension", specifier = "==2.1.1" },
 ]
 
 [[package]]
