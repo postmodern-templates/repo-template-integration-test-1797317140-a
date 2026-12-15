@@ -1,0 +1,21 @@
+{
+  "projectName": "{{ repo_name }}",
+  "projectOwner": "{{ github_repo_owner }}"
+{%- if not project_initialized and using_github %},
+  "contributors": [
+    {
+      "login": "{{ github_username }}",
+      "name": {{ author_name | tojson }},
+      "avatar_url": "https://avatars.githubusercontent.com/{{ github_username }}?v=4",
+      "profile": "https://github.com/{{ github_username }}",
+      "contributions": [
+        "code",
+        "maintenance",
+        "doc",
+        "infra",
+        "test"
+      ]
+    }
+  ]
+{%- endif %}
+}

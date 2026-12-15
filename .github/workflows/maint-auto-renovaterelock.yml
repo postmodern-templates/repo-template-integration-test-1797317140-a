@@ -1,0 +1,96 @@
+name: "Maint (Auto): Relock mise on Renovate Branches"
+
+# Renovate bumps a pin without always relocking it: its custom regex managers never
+# update a lockfile, and on the GitHub app its mise manager can't record a Python tool's
+# dependency graph (renovatebot/renovate#47884). PR Validation installs with --locked,
+# so each such PR fails. This relocks every Renovate push and commits the result.
+on:
+  push:
+    branches:
+      - renovate/**
+
+# A newer push to the same branch supersedes this one's lockfiles.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+env:
+  MISE_ENV: ci
+
+jobs:
+  relock:
+    # Renovate's pushes only, by the Renovate app's account ID, which can't be reused
+    # the way a login can. The commit below can't start this workflow again: GitHub
+    # starts no workflow from a GITHUB_TOKEN push.
+    if: github.event.sender.id == 29139614
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # Pushes the relocked files
+      actions: write # Approves PR Validation's run on them
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Configure Git Credentials
+        shell: bash
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+      # install: false, since the lockfiles may lack the new pins, which is what this
+      # job fixes; mise-action would otherwise install with --locked and fail.
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5
+        with:
+          version: 2026.12.7 # jdx/mise
+          install: false
+      - name: Relock mise Tools
+        shell: bash
+        # mise lock records a Python tool's dependency graph with uv, on the pinned
+        # python, so both have to be installed first.
+        run: |
+          mise install python uv
+          mise lock
+      # GitHub holds the pull_request run a GITHUB_TOKEN push starts, at action_required,
+      # until someone approves it. This approves PR Validation's held run on the new
+      # commit: only a pull_request run's tests check counts toward the merge, which a
+      # workflow_dispatch run's wouldn't. Before Renovate opens its PR, no run is held,
+      # and the PR's opening starts one on this commit.
+      - name: Commit Lockfiles and Approve PR Validation
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # curl, not gh: this job installs only python and uv, and a self-hosted
+        # runner needs curl but may lack gh.
+        run: |
+          # Each lock path that exists or is tracked: git add refuses a path that's
+          # neither, and a tracked one may have been deleted.
+          paths=()
+          for path in mise.lock mise.ci.lock .mise/locks; do
+            if [ -e "$path" ] || [ -n "$(git ls-files -- "$path")" ]; then
+              paths+=("$path")
+            fi
+          done
+          if [ -z "$(git status --porcelain -- "${paths[@]}")" ]; then
+            echo "The lockfiles already match Renovate's pins."
+            exit 0
+          fi
+          git add --all -- "${paths[@]}"
+          git commit -m "chore(deps): relock mise tools"
+          git push
+          sha=$(git rev-parse HEAD)
+          api() {
+            curl --fail-with-body --silent --show-error \
+              --header "Authorization: Bearer $GITHUB_TOKEN" \
+              --header "Accept: application/vnd.github+json" "$@"
+          }
+          for _ in $(seq 1 24); do
+            run_id=$(api "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/test-auto-prvalidation.yml/runs?event=pull_request&head_sha=$sha" |
+              mise x -- python -c 'import json, sys; print(next((r["id"] for r in json.load(sys.stdin)["workflow_runs"] if r["conclusion"] == "action_required"), ""))')
+            if [ -n "$run_id" ]; then
+              api --request POST "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$run_id/approve"
+              echo "Approved PR Validation's run $run_id on $sha."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "No PR Validation run is held on $sha; Renovate's PR, once open, starts one."

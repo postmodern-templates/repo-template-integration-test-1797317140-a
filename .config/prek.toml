@@ -1,0 +1,170 @@
+# Configuration file for `prek`, a git hook framework written in Rust.
+# See https://prek.j178.dev for more information.
+#:schema https://www.schemastore.org/prek.json
+
+# stage_fixed, on the hooks that only reformat, needs prek 0.6.0.
+minimum_prek_version = "0.6.0"
+default_install_hook_types = ["pre-commit", "commit-msg"]
+# mise writes its lockfiles and .mise/locks/; formatting or linting them would only fight it.
+exclude = '(\.copier\-answers\.yml|CHANGELOG\.md|docs-site/.*|mise(\.[\w-]+)*\.lock|\.mise/locks/.*)'
+
+# Each hook runs its own tool, `mise x <tool> -- ...`, so a commit installs only the
+# tools its hooks need. A bare `mise x --` would install every missing tool in
+# mise.toml, and installing an npm tool, such as Renovate, writes its provenance into
+# mise.lock, which stops the commit.
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "jactionlint"
+name = "jactionlint"
+description = "Runs jactionlint to lint GitHub Actions workflow files"
+language = "system"
+entry = "mise x aqua:jdx/jactionlint -- jactionlint"
+types = ["yaml"]
+# Also matches template/.../workflows/ to cover workflows inside the template
+files = "(^\\.github/workflows/|^template/.*workflows/)"
+
+[[repos.hooks]]
+id = "committed"
+name = "committed"
+description = "Nitpicking commit history since beabf39"
+language = "system"
+entry = "mise x committed -- committed"
+args = [
+  "--config",
+  ".config/committed.toml",
+  "--fixup",
+  "--wip",
+  "--commit-file",
+]
+stages = ["commit-msg"]
+
+[[repos.hooks]]
+id = "gh-settings-validate"
+name = "gh-settings validate"
+description = "Validates .github/settings.yml, offline"
+language = "system"
+entry = "mise x github:noirbizarre/gh-settings -- gh-settings validate"
+files = "^\\.github/settings\\.yml$"
+pass_filenames = false
+
+[[repos.hooks]]
+id = "lychee"
+name = "lychee"
+description = "Checks files for broken links"
+language = "system"
+entry = "mise x lychee -- lychee --no-progress -c .config/lychee.toml --cache"
+# This project's own docs publish only with its first release, and a new page only with
+# the release after it's added, so a commit or PR can't check links to them.
+# The scheduled Repo Health Check doesn't use this hook, and checks them once they exist.
+# `=` keeps lychee from reading the file names prek appends as more patterns.
+args = ['--exclude=^https://postmodern\-templates\.github\.io/repo\-template\-integration\-test\-1797317140\-a/']
+types = ["text"]
+# renovate.json embeds a regex with a backslash-escaped domain that lychee chokes on
+exclude = "renovate\\.json"
+require_serial = true
+
+[[repos.hooks]]
+id = "ruff-check"
+name = "ruff check"
+description = "Run 'ruff check' for extremely fast Python linting"
+language = "system"
+entry = "mise x ruff -- ruff check --force-exclude"
+args = ["--config", ".config/ruff.toml", "--fix"]
+types_or = ["python", "pyi", "jupyter"]
+require_serial = true
+
+[[repos.hooks]]
+id = "ruff-format"
+name = "ruff format"
+description = "Run 'ruff format' for extremely fast Python formatting"
+language = "system"
+entry = "mise x ruff -- ruff format --force-exclude"
+args = ["--config", ".config/ruff.toml"]
+types_or = ["python", "pyi", "jupyter"]
+require_serial = true
+stage_fixed = true
+
+[[repos.hooks]]
+id = "rumdl"
+name = "rumdl"
+language = "system"
+entry = "mise x rumdl -- rumdl check --fix"
+types = ["markdown"]
+require_serial = true
+
+[[repos.hooks]]
+id = "ryl"
+name = "ryl"
+description = "Lints and formats YAML files"
+language = "system"
+entry = "mise x aqua:owenlamont/ryl -- ryl check --fix"
+types = ["yaml"]
+exclude = "copier-answers.yml"
+require_serial = true
+
+[[repos.hooks]]
+id = "shellcheck"
+name = "shellcheck"
+description = "Lints shell scripts for common bugs"
+language = "system"
+entry = "mise x shellcheck -- shellcheck"
+types = ["shell"]
+require_serial = true
+
+[[repos.hooks]]
+id = "tombi-format"
+name = "tombi-format"
+language = "system"
+entry = "mise x aqua:tombi-toml/tombi -- tombi format"
+types = ["toml"]
+require_serial = true
+stage_fixed = true
+
+[[repos.hooks]]
+id = "tombi-lint"
+name = "tombi-lint"
+language = "system"
+entry = "mise x aqua:tombi-toml/tombi -- tombi lint"
+types = ["toml"]
+require_serial = true
+
+[[repos.hooks]]
+id = "typos"
+name = "typos"
+description = "Source code spell checker, binary install"
+language = "system"
+entry = "mise x aqua:crate-ci/typos -- typos"
+args = ["-c", ".config/typos.toml", "--write-changes", "--force-exclude"]
+types = ["text"]
+stages = ["pre-commit", "commit-msg"]
+
+# stage_fixed adds a hook's fixes to the commit that triggered them, so a commit needs no
+# second `git add`. Only hooks that change formatting, never content, set it; the linters'
+# and typos' fixes stay unstaged for review. A manual `prek run` never stages fixes.
+[[repos]]
+repo = "builtin"
+
+[[repos.hooks]]
+id = "check-merge-conflict"
+
+[[repos.hooks]]
+id = "end-of-file-fixer"
+stage_fixed = true
+
+[[repos.hooks]]
+id = "fix-byte-order-marker"
+stage_fixed = true
+
+[[repos.hooks]]
+id = "mixed-line-ending"
+args = ["--fix=lf"]
+stage_fixed = true
+
+[[repos.hooks]]
+id = "trailing-whitespace"
+stage_fixed = true
+
+[[repos.hooks]]
+id = "check-case-conflict"

@@ -1,0 +1,96 @@
+name: "Test (Auto): PR Validation"
+
+on:
+  pull_request:
+    # Explicit; the implicit default (opened, synchronize, reopened) omits `edited`,
+    # so a title-only edit wouldn't otherwise re-run the PR-title check below.
+    types: [opened, edited, synchronize, reopened]
+  # Maint (Auto): Relock mise on Renovate Branches starts a run on the commit it pushes,
+  # which, as a GITHUB_TOKEN push, starts no pull_request run. On a dispatched run,
+  # github.ref_name is the branch and the default branch stands in for the PR's base.
+  workflow_dispatch:
+
+concurrency:
+  group: {% raw %}${{ github.workflow }}-${{ github.head_ref || github.ref_name }}{% endraw %}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+{%- if using_key_vault and code_coverage %}
+    permissions:
+      contents: read
+      id-token: write # Signs in to Azure to read CODECOV_TOKEN from Key Vault
+{%- endif %}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5
+        with:
+          version: 2026.12.7 # jdx/mise
+      # Skips Renovate and Dependabot PRs, as committed.toml's ignore_author_re does for
+      # their commits: a long package name can push their titles past subject_length.
+      - name: Check PR Title is a Conventional Commit
+        if: "github.event_name == 'pull_request' && !startsWith(github.head_ref, 'renovate/') && !startsWith(github.head_ref, 'dependabot/')"
+        shell: bash
+        env:
+          PR_TITLE: {% raw %}${{ github.event.pull_request.title }}{% endraw %}
+        run: echo "$PR_TITLE" | mise x -- committed --config .config/committed.toml --commit-file -
+      - name: Run Prek Tests
+        shell: bash
+        env:
+          BASE_REF: {% raw %}${{ github.base_ref || github.event.repository.default_branch }}{% endraw %}
+          GITHUB_TOKEN: {% raw %}${{ secrets.GITHUB_TOKEN }}{% endraw %}
+        run: |
+          git fetch origin "$BASE_REF"
+          CHANGED_FILES=$(git diff --name-only "origin/$BASE_REF...HEAD")
+          if [ -z "$CHANGED_FILES" ]; then
+            echo "No changed files detected; skipping prek."
+          elif grep -qE '^(mise(\.[^/]+)?\.toml|\.config/)' <<< "$CHANGED_FILES"; then
+            # A tool pin or a tool's config changed, which can change the verdict on
+            # files this PR doesn't touch.
+            echo "A mise config or .config/ file changed; running prek on every file."
+            mise x -- prek run -c .config/prek.toml --all-files
+          else
+            echo "$CHANGED_FILES"
+            mapfile -t FILES <<< "$CHANGED_FILES"
+            mise x -- prek run -c .config/prek.toml --files "${FILES[@]}"
+          fi
+      # Applying the file needs admin access, which GITHUB_TOKEN can't have, so this
+      # reminds whoever merges the PR to apply it.
+      - name: Remind to Apply Repo Settings
+        shell: bash
+        env:
+          BASE_REF: {% raw %}${{ github.base_ref || github.event.repository.default_branch }}{% endraw %}
+        run: |
+          if ! git diff --quiet "origin/$BASE_REF...HEAD" -- .github/settings.yml; then
+            echo "::warning file=.github/settings.yml::After merging, run 'mise run sync-repo-settings' to apply this file to GitHub."
+          fi
+{%- if is_template %}
+      - name: Run Template Render Tests
+        shell: bash
+        run: |-
+          mise x -- pytest tests/
+{%- endif %}
+{%- if code_coverage %}
+{%- if using_key_vault %}
+      - name: Read Secrets from Key Vault
+        if: {% raw %}${{ hashFiles('coverage.xml') != '' }}{% endraw %}
+        uses: ./.github/actions/key-vault-secrets
+        with:
+          secrets: |
+            CODECOV_TOKEN
+{%- endif %}
+      - name: Upload Coverage to Codecov
+        if: {% raw %}${{ hashFiles('coverage.xml') != '' }}{% endraw %}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: {% raw %}${{ {% endraw %}{{ 'env' if using_key_vault else 'secrets' }}{% raw %}.CODECOV_TOKEN }}{% endraw %}
+          files: coverage.xml
+          fail_ci_if_error: false
+{%- endif %}

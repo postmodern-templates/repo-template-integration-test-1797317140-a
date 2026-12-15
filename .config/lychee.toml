@@ -1,0 +1,35 @@
+# A PR that changes a mise config or .config/ checks every file's links at once, which can
+# trip a host's rate limit or catch it mid-outage. 429 means the link exists; retries with
+# a longer wait than lychee's default 1 second ride out a brief 5xx.
+accept = ["100..=103", "200..=299", "429"]
+max_retries = 4
+retry_wait_time = 5
+exclude = [
+  ".*%7B.*%7D.*", # Python f-strings
+  'git\+https://.*', # Can be removed once squidfunk/mike is replaced by Zensical's built-in versioning
+  'https://github\.com/\$', # Shell/GH-Actions-expression placeholder in a URL (e.g. a $VAR or a templated repository expression), not a real URL
+  'https://github\.com//\(', # A jq-interpolated repository in a URL, in Monthly Maintenance's abandoned dependencies check; not a real URL
+  "^https://github/$", # The start of a github.com URL pattern in that check's regexes; not a real URL
+  'https://api\.github\.com/repos/\$\(', # A PowerShell-interpolated repository in a URL, in the Renovate job's abandoned dependencies step; not a real URL
+  # This project's own GitHub Pages site, which 404s until its first docs deploy: a PR
+  # that runs every hook would fail on it before then. lychee checks the docs/ files the
+  # site is built from instead.
+  '(?i)^https://postmodern-templates\.github\.io/repo-template-integration-test-1797317140-a(/|$)',
+  '^https://token\.actions\.githubusercontent\.com', # GitHub's OIDC issuer, which federated-credential setup names, not a page
+  '^https://management\.azure\.com/$', # Azure Resource Manager's endpoint, in the integration tests' service connection settings; not a page
+  'https://dev\.azure\.com', # This errors frequently, easier to just ignore
+  'https://img\.shields\.io/github/all-contributors/', # Part of template code
+  # Relative links between template/docs/ sources can't resolve before rendering (targets
+  # carry Jinja-conditional or .jinja names); test_render.py link-checks every rendered combo
+  "^file://.*/template/docs/",
+]
+# Files of patterns, which lychee would otherwise read as links: prek.toml's
+# lychee hook passes regex-escaped URLs such as `https://github\.com/...`
+exclude_path = [
+  ".config/lychee.toml",
+  ".config/prek.toml",
+  ".config/typos.toml",
+  "template/.config/lychee.toml.jinja",
+  # repo_edits.py holds the integration tests' deliberately broken link
+  'scripts.*/repo_edits\.py$',
+]

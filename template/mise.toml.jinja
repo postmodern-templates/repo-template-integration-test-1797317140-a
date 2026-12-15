@@ -1,0 +1,398 @@
+{#- The oldest mise this config runs on, not the latest release: raise it only when the
+    config starts using a newer mise feature. -#}
+min_version = "2026.11.15"
+
+[settings]
+# mise.lock records each tool's version and, per platform, its download URL and
+# checksum, so every install gets the same files; mise.ci.lock does the same for
+# mise.ci.toml, and .mise/locks/ holds Python and npm tools' dependency graphs. CI
+# installs from them with --locked, which fails on a pin they lack. `mise install`
+# relocks mise.toml's tools after a pin changes; `mise run lock` relocks everything.
+# mise writes lockfile format 5 from 2026.11.15, min_version above; an older mise
+# ignores it.
+lockfile = true
+# CI runs linux-x64; the rest cover workstations. linux-arm64 is left out, since
+# committed publishes no build for it. `mise lock` also adds the platform it runs on.
+lockfile_platforms = ["linux-x64", "macos-arm64", "windows-x64"]
+
+[hooks]
+{% raw %}postinstall = [
+  "{% set is_in_ci = get_env(name='CI', default='') %}{% if is_in_ci %}echo 'Not setting up git hooks as mise is running in CI!'{% else %}prek install -f -c .config/prek.toml{% endif %}",
+]{% endraw %}
+
+[env]
+# Keep tool caches under .cache/ instead of the repo root.
+PYTHONPYCACHEPREFIX = ".cache/pycache"
+RUMDL_CACHE_DIR = ".cache/rumdl"
+{%- if is_template %}
+PYTEST_ADDOPTS = "-o cache_dir=.cache/pytest -n auto --dist loadgroup"
+{%- endif %}
+{%- if using_ruff %}
+RUFF_CACHE_DIR = ".cache/ruff"
+{%- endif %}
+
+[tasks.copier-update]
+# Runs the newest Copier, not the one pinned below: only the template version being
+# updated to knows the Copier it needs (_min_copier_version), so the pin from this
+# project's current version can fall short of it. jinja2-shell-extension, which the
+# template's copier.yml loads, is unpinned for the same reason: a newer template can
+# need a newer extension. `@latest` and --refresh make uvx resolve both afresh instead
+# of reusing a cached environment.
+run = "uvx --python-preference only-system --refresh --from copier@latest --with jinja2-shell-extension copier update --answers-file .config/copier-answers.yml --skip-answered --trust"
+
+[tasks.lock]
+# Relocks mise.lock and mise.ci.lock after a pin changes. MISE_ENV=ci loads
+# mise.ci.toml on top of mise.toml, so one `mise lock` covers both files.
+env = { MISE_ENV = "ci" }
+run = "mise lock"
+
+{%- if releases %}
+
+[tasks.set-lifecycle]
+# Asks only the `lifecycle` question again (--ask overrides --skip-answered for it,
+# with the current value preselected), and --vcs-ref=:current: keeps the installed
+# template version, so no template update comes with it. _min_copier_version covers
+# both flags.
+run = "copier update --answers-file .config/copier-answers.yml --skip-answered --trust --vcs-ref=:current: --ask lifecycle"
+{%- endif %}
+
+{%- if using_zensical %}
+
+[tasks.docs-server]
+run = "zensical serve"
+{%- endif %}
+
+{%- if not using_key_vault %}
+
+[tasks.provision-secrets]
+# Opt-in, and separate from _tasks on purpose; see
+# {{ docs_url }}secret-management/platform-secrets{{ docs_page_suffix }}. `raw` hands
+# the terminal to gh and az, so each CLI's own masked prompt reads the value directly;
+# it never appears in a command-line argument, mise's logs, or a script.
+raw = true
+run = [
+{%- if using_github %}
+  "gh secret set APPRISE_URL",
+{%- if code_coverage %}
+  "gh secret set CODECOV_TOKEN",
+{%- endif %}
+{%- elif using_azdo %}
+  "az pipelines variable create --name APPRISE_URL --pipeline-name \"[{{ repo_name }}] Maint (Auto) - Monthly Maintenance\" --secret true --allow-override true --org https://dev.azure.com/{{ azdo_org }}/ --project \"{{ azdo_project }}\"",
+{%- if zensical_repo %}
+  "az pipelines variable create --name APPRISE_URL --pipeline-name \"[{{ repo_name }}] Docs (Auto) - Zensical Build & Commit\" --secret true --allow-override true --org https://dev.azure.com/{{ azdo_org }}/ --project \"{{ azdo_project }}\"",
+{%- endif %}
+  "az pipelines variable create --name GITHUB_COM_TOKEN --pipeline-name \"[{{ repo_name }}] Maint (Auto) - Monthly Maintenance\" --secret true --allow-override true --org https://dev.azure.com/{{ azdo_org }}/ --project \"{{ azdo_project }}\"",
+{%- if zensical_repo %}
+  "az pipelines variable create --name GITHUB_COM_TOKEN --pipeline-name \"[{{ repo_name }}] Docs (Auto) - Zensical Build & Commit\" --secret true --allow-override true --org https://dev.azure.com/{{ azdo_org }}/ --project \"{{ azdo_project }}\"",
+{%- endif %}
+{%- if releases %}
+  "az pipelines variable create --name GITHUB_COM_TOKEN --pipeline-name \"[{{ repo_name }}] Release (Auto) - Prepare & Publish Release\" --secret true --allow-override true --org https://dev.azure.com/{{ azdo_org }}/ --project \"{{ azdo_project }}\"",
+{%- endif %}
+  "az pipelines variable create --name GITHUB_COM_TOKEN --pipeline-name \"[{{ repo_name }}] Test (Auto) - PR Validation\" --secret true --allow-override true --org https://dev.azure.com/{{ azdo_org }}/ --project \"{{ azdo_project }}\"",
+{%- endif %}
+]
+{%- endif %}
+
+[tasks.renovate-lookup]
+# Runs every Renovate manager over the working tree without pushing or opening
+# anything; the debug log's "packageFiles with updates" entry lists what each one
+# detected. Its tools are task-scoped, so they only install when this task runs.
+# LOG_LEVEL defaults to debug for that entry; Monthly Maintenance's abandoned
+# dependencies check sets it lower and adds RENOVATE_REPORT_* to write a report.
+env = { LOG_LEVEL = {% raw %}"{{ get_env(name='LOG_LEVEL', default='debug') }}"{% endraw %}, RENOVATE_PLATFORM = "local", RENOVATE_DRY_RUN = "lookup" }
+run = "renovate"
+
+[tasks.renovate-lookup.tools]
+{#- renovate: datasource=node-version depName=node versioning=node #}
+node = "26.15.0"
+
+[tasks.renovate-lookup.tools."npm:renovate"]
+{#- renovate: datasource=npm depName=renovate #}
+version = "45.32.5"
+# @yarnpkg/libzip@3.2.2 (a renovate transitive dependency) lost the provenance
+# attestation 3.2.0 had, so mise's trust policy refuses it; remove once
+# https://github.com/yarnpkg/berry/issues/7182 is fixed.
+trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"]
+{%- if using_github %}
+
+[tasks.sync-repo-settings]
+# Applies .github/settings.yml to the repo with gh-settings, showing the changes and
+# asking before it makes them; `mise x -- gh-settings plan` only shows them. Needs
+# admin access to the repo through `gh auth login`. `raw` hands the terminal to
+# gh-settings for its prompt.
+raw = true
+run = "gh-settings sync"
+{%- endif %}
+{%- if using_azdo %}
+
+[tasks.migrate-azdo-pipeline-names]
+# Repoints existing pipeline registrations after an update renames files under
+# .azurepipelines/. It's a task, not a _tasks entry, because _tasks runs only on
+# `copier copy`; see the script's docstring.
+run = "python .azurepipelines/migrate_pipeline_names.py"
+{%- endif %}
+{%- if is_template %}
+
+[tasks.test]
+run = "pytest tests/"
+
+[tasks.template-docs-server]
+# Previews template/'s docs with a real Zensical build under every distinct
+# ANSWER_MATRIX entry: no single answer set renders the whole docs/ tree, since both
+# content and file paths depend on the answers. See the script's docstring. It runs
+# through `uv run` so its PEP 723 header can supply rich, tomlkit, and watchdog.
+run = "uv run --python-preference only-system scripts/template_docs_server.py"
+
+[tasks.integration-test-gh]
+# Verifies a release candidate on main before a release. Creates two test repos from
+# this template and runs every automated check against Repo A, a copy at HEAD. Repo B
+# is a copy at the last stable tag: update it to HEAD yourself, as the runbook's
+# Repo B section says, then check it with
+# `mise run integration-test-verify-update-gh`. Both repos stay
+# for inspection; delete them with `mise run integration-test-cleanup-gh`. See
+# {{ docs_url }}maintaining/integration-testing/index.html and
+# {{ docs_url }}maintaining/integration-testing/runbook-github{{ docs_page_suffix }}.
+# The repos go under this repo's owner; pass --owner for another user or organization.
+usage = '''
+flag "--owner <owner>" help="User or organization for the test repos"{% if using_github %} default="{{ github_repo_owner }}"{% endif %}
+'''
+run = "python scripts/integration_test_github.py --source {% if using_github %}https://github.com/{{ github_repo_owner }}/{{ repo_name }}{% elif using_azdo %}git+https://dev.azure.com/{{ azdo_org }}/{{ azdo_project_encoded }}/_git/{{ repo_name }}{% endif %} --repo-prefix {{ repo_name }}{% if not is_extensible %} --leaf{% endif %}"
+
+[tasks.integration-test-verify-update-gh]
+# Run after updating Repo B by hand (see the "Repo B" section of
+# {{ docs_url }}maintaining/integration-testing/runbook-github{{ docs_page_suffix }}).
+# Checks that the update brought in current content, left no conflict markers, and that
+# PR Validation still works. It verifies the newest run's Repo B, found from its local
+# clone, unless --repo and --local-path name another.
+usage = '''
+flag "--repo <repo>" help="owner/repo of the already-updated Repo B"
+flag "--local-path <path>" help="Local clone path printed when Repo B was created"
+'''
+run = "python scripts/integration_test_github.py --verify-update --repo-prefix {{ repo_name }}"
+
+[tasks.integration-test-cleanup-gh]
+# Deletes every repo integration-test-gh created, including those of a run that
+# stopped partway, after listing them and asking. Pass the same --owner as that run.
+usage = '''
+flag "--owner <owner>" help="User or organization for the test repos"{% if using_github %} default="{{ github_repo_owner }}"{% endif %}
+'''
+run = "python scripts/integration_test_github.py --cleanup --repo-prefix {{ repo_name }}"
+
+[tasks.integration-test-azdo]
+{%- set org_default = azdo_org if using_azdo else '' %}
+{%- set project_default = azdo_project if using_azdo else '' %}
+# Verifies a release candidate on main before a release. Creates two test repos from
+# this template and runs every automated check against Repo A, a copy at HEAD. Repo B
+# is a copy at the last stable tag: update it to HEAD yourself, as the runbook's
+# Repo B section says, then check it with
+# `mise run integration-test-verify-update-azdo`. Both repos stay for inspection;
+# delete them with `mise run integration-test-cleanup-azdo`. See
+# {{ docs_url }}maintaining/integration-testing/index.html and
+# {{ docs_url }}maintaining/integration-testing/runbook-azdo{{ docs_page_suffix }}.
+#
+# --org and --project default to INTEGRATION_TEST_AZDO_ORG and
+# INTEGRATION_TEST_AZDO_PROJECT, which you can set once in mise.local.toml's
+# [env]{% if using_azdo %}, and otherwise to this project's own org and project{% endif %}.
+# Or pass them, as in `mise run integration-test-azdo --org myorg --project myproject`.
+# The `usage` field, not the deprecated option() function, passes them to the script
+# as environment variables (usage_org, usage_project), which works the same in any
+# shell and fails clearly when a required value is missing.
+usage = '''
+flag "--org <org>" help="Azure DevOps organization" env="INTEGRATION_TEST_AZDO_ORG"{% if org_default %} default="{{ org_default }}"{% endif %}
+flag "--project <project>" help="Azure DevOps project" env="INTEGRATION_TEST_AZDO_PROJECT"{% if project_default %} default="{{ project_default }}"{% endif %}
+'''
+run = "python scripts/integration_test_azdo.py --source {% if using_github %}https://github.com/{{ github_repo_owner }}/{{ repo_name }}{% elif using_azdo %}git+https://dev.azure.com/{{ azdo_org }}/{{ azdo_project_encoded }}/_git/{{ repo_name }}{% endif %} --repo-prefix {{ repo_name }}{% if not is_extensible %} --leaf{% endif %}"
+
+[tasks.integration-test-verify-update-azdo]
+# Run after updating Repo B by hand (see the "Repo B" section of
+# {{ docs_url }}maintaining/integration-testing/runbook-azdo{{ docs_page_suffix }}).
+# Checks that the update brought in current content, left no conflict markers, renamed
+# pipelines in place, and that PR Validation still works. It verifies the newest run's
+# Repo B, found from its local clone, which also names its org and project, unless
+# --repo and --local-path name another.
+usage = '''
+flag "--org <org>" help="Azure DevOps organization" env="INTEGRATION_TEST_AZDO_ORG"{% if org_default %} default="{{ org_default }}"{% endif %}
+flag "--project <project>" help="Azure DevOps project" env="INTEGRATION_TEST_AZDO_PROJECT"{% if project_default %} default="{{ project_default }}"{% endif %}
+flag "--repo <repo>" help="Name of the already-updated Repo B"
+flag "--local-path <path>" help="Local clone path printed when Repo B was created"
+'''
+run = "python scripts/integration_test_azdo.py --verify-update --repo-prefix {{ repo_name }}"
+
+[tasks.integration-test-cleanup-azdo]
+# Deletes every repo integration-test-azdo created, and their pipelines, including
+# those of a run that stopped partway, after listing them and asking. --org and
+# --project work as in integration-test-azdo.
+usage = '''
+flag "--org <org>" help="Azure DevOps organization" env="INTEGRATION_TEST_AZDO_ORG"{% if org_default %} default="{{ org_default }}"{% endif %}
+flag "--project <project>" help="Azure DevOps project" env="INTEGRATION_TEST_AZDO_PROJECT"{% if project_default %} default="{{ project_default }}"{% endif %}
+'''
+run = "python scripts/integration_test_azdo.py --cleanup --repo-prefix {{ repo_name }}"
+{%- set source_url %}{% if using_github %}https://github.com/{{ github_repo_owner }}/{{ repo_name }}{% elif using_azdo %}git+https://dev.azure.com/{{ azdo_org }}/{{ azdo_project_encoded }}/_git/{{ repo_name }}{% endif %}{% endset %}
+
+[tasks.integration-test-key-vault-gh]
+# Verifies Key Vault secrets on GitHub, on demand rather than every release: see
+# {{ docs_url }}maintaining/integration-testing/runbook-key-vault{{ docs_page_suffix }}
+# for when, and to record the run. Creates a Standard test repo
+# with `secrets_store: Azure Key Vault`, and a key vault and app registration in the
+# Azure subscription and resource group you name, then checks that PR Validation and
+# Monthly Maintenance read their secrets from the vault. Sign in with `az login` first,
+# set CODECOV_TOKEN as for integration-test-gh, and set
+# INTEGRATION_TEST_AZURE_SUBSCRIPTION and INTEGRATION_TEST_AZURE_RESOURCE_GROUP once in
+# mise.local.toml's [env], or pass --subscription and --resource-group. Without the
+# rights to create those, use an existing vault and identity instead: see the script's
+# docstring for --vault and --client-id. Everything stays for inspection; delete it
+# with `mise run integration-test-key-vault-cleanup-gh`.
+usage = '''
+flag "--subscription <subscription>" help="Azure subscription for the test vault" env="INTEGRATION_TEST_AZURE_SUBSCRIPTION"
+flag "--resource-group <resource_group>" help="Resource group to create the test vault in" env="INTEGRATION_TEST_AZURE_RESOURCE_GROUP"
+flag "--permission-model <permission_model>" help="The new vault's permission model: rbac or access-policy" default="rbac"
+flag "--vault <vault>" help="Existing vault to use instead" env="INTEGRATION_TEST_AZURE_KEY_VAULT"
+flag "--client-id <client_id>" help="With --vault: app registration you own that can read it" env="INTEGRATION_TEST_AZURE_CLIENT_ID"
+flag "--owner <owner>" help="User or organization for the test repo"{% if using_github %} default="{{ github_repo_owner }}"{% endif %}
+'''
+run = "python scripts/integration_test_key_vault.py --platform gh --source {{ source_url }} --repo-prefix {{ repo_name }}"
+
+[tasks.integration-test-key-vault-cleanup-gh]
+# Deletes every repo, vault, app registration, and shared-vault secret
+# integration-test-key-vault-gh created, including those of a run that stopped partway,
+# after listing them and asking. Pass the same --owner as that run.
+usage = '''
+flag "--subscription <subscription>" help="Azure subscription for the test vault" env="INTEGRATION_TEST_AZURE_SUBSCRIPTION"
+flag "--resource-group <resource_group>" help="Resource group the test vaults are in" env="INTEGRATION_TEST_AZURE_RESOURCE_GROUP"
+flag "--vault <vault>" help="Existing vault the runs used" env="INTEGRATION_TEST_AZURE_KEY_VAULT"
+flag "--client-id <client_id>" help="With --vault: the app registration the runs used" env="INTEGRATION_TEST_AZURE_CLIENT_ID"
+flag "--owner <owner>" help="User or organization for the test repo"{% if using_github %} default="{{ github_repo_owner }}"{% endif %}
+'''
+run = "python scripts/integration_test_key_vault.py --platform gh --cleanup --repo-prefix {{ repo_name }}"
+
+[tasks.integration-test-key-vault-azdo]
+# Verifies Key Vault secrets on Azure DevOps, on demand, as
+# integration-test-key-vault-gh does on GitHub, signing in through a workload identity
+# service connection, or through an existing one with --vault and
+# --service-connection. It checks PR Validation and each Monthly Maintenance job. --org
+# and --project work as in integration-test-azdo, and GITHUB_COM_TOKEN as in it too.
+# Delete what it creates with `mise run integration-test-key-vault-cleanup-azdo`.
+usage = '''
+flag "--subscription <subscription>" help="Azure subscription for the test vault" env="INTEGRATION_TEST_AZURE_SUBSCRIPTION"
+flag "--resource-group <resource_group>" help="Resource group to create the test vault in" env="INTEGRATION_TEST_AZURE_RESOURCE_GROUP"
+flag "--permission-model <permission_model>" help="The new vault's permission model: rbac or access-policy" default="rbac"
+flag "--vault <vault>" help="Existing vault to use instead" env="INTEGRATION_TEST_AZURE_KEY_VAULT"
+flag "--service-connection <service_connection>" help="With --vault: service connection that can read it" env="INTEGRATION_TEST_AZDO_SERVICE_CONNECTION"
+flag "--org <org>" help="Azure DevOps organization" env="INTEGRATION_TEST_AZDO_ORG"{% if org_default %} default="{{ org_default }}"{% endif %}
+flag "--project <project>" help="Azure DevOps project" env="INTEGRATION_TEST_AZDO_PROJECT"{% if project_default %} default="{{ project_default }}"{% endif %}
+'''
+run = "python scripts/integration_test_key_vault.py --platform azdo --source {{ source_url }} --repo-prefix {{ repo_name }}"
+
+[tasks.integration-test-key-vault-cleanup-azdo]
+# Deletes every repo, pipeline, service connection, vault, app registration, and
+# shared-vault secret integration-test-key-vault-azdo created, after listing them and
+# asking.
+usage = '''
+flag "--subscription <subscription>" help="Azure subscription for the test vault" env="INTEGRATION_TEST_AZURE_SUBSCRIPTION"
+flag "--resource-group <resource_group>" help="Resource group the test vaults are in" env="INTEGRATION_TEST_AZURE_RESOURCE_GROUP"
+flag "--vault <vault>" help="Existing vault the runs used" env="INTEGRATION_TEST_AZURE_KEY_VAULT"
+flag "--service-connection <service_connection>" help="With --vault: the service connection the runs used" env="INTEGRATION_TEST_AZDO_SERVICE_CONNECTION"
+flag "--org <org>" help="Azure DevOps organization" env="INTEGRATION_TEST_AZDO_ORG"{% if org_default %} default="{{ org_default }}"{% endif %}
+flag "--project <project>" help="Azure DevOps project" env="INTEGRATION_TEST_AZDO_PROJECT"{% if project_default %} default="{{ project_default }}"{% endif %}
+'''
+run = "python scripts/integration_test_key_vault.py --platform azdo --cleanup --repo-prefix {{ repo_name }}"
+{%- endif %}
+
+[tools]
+# Backends
+# Runs the Python tools below and the scripts in tasks. Each uv call passes
+# --python-preference only-system, so uv uses this pin instead of a Python it manages
+# itself; the flag is per call, not [env], so this project's own uv commands still
+# follow its .python-version.
+{#- renovate: datasource=python-version depName=python versioning=python #}
+python = "3.15.3"
+{#- renovate: datasource=github-releases depName=astral-sh/uv #}
+uv = "0.13.15" # Used by pipx tools
+# Tools
+{%- if covers_github %}
+{#- Template projects need this on Azure DevOps too: copy-template-files copies all of
+   template/, GitHub workflows included, whatever this project's developer_platform. #}
+{#- renovate: datasource=github-releases depName=jdx/jactionlint #}
+"aqua:jdx/jactionlint" = "2.7.2"
+{%- endif %}
+{%- if using_github %}
+{#- Used by copier.yml's _tasks for repo setup. It isn't available during the
+   questions (this file doesn't exist yet), so repo_setup_actions' validator checks
+   whatever gh is on PATH. #}
+{#- renovate: datasource=github-releases depName=cli/cli #}
+"aqua:cli/cli" = "2.107.0"
+{#- Applies .github/settings.yml, from copier.yml's _tasks and `mise run
+   sync-repo-settings`. Its own docs install it as a gh extension, but its release
+   binaries run the same way, authenticating through `gh api`. #}
+{#- renovate: datasource=github-releases depName=noirbizarre/gh-settings #}
+"github:noirbizarre/gh-settings" = "0.3.0"
+{%- endif %}
+{%- if releases %}
+{#- Used by the release workflows and pipelines. It uses the
+   github backend because ubi is deprecated in mise and knope isn't in the aqua
+   registry. knope-dev/knope tags each crate separately ("knope/vX.Y.Z"), which the
+   generic "simple mise tools" manager can't filter, so renovate.json.jinja's "Manager
+   for the knope mise tool pin" tracks it. There's no `renovate:` marker here, since
+   the generic manager would match it too. #}
+"github:knope-dev/knope" = "knope/v0.24.0"
+{%- endif %}
+{#- renovate: datasource=github-releases depName=crate-ci/typos #}
+"aqua:crate-ci/typos" = "1.53.0"
+{#- renovate: datasource=github-releases depName=j178/prek #}
+"aqua:j178/prek" = "0.6.1"
+{#- renovate: datasource=github-releases depName=owenlamont/ryl #}
+"aqua:owenlamont/ryl" = "0.30.0"
+{#- renovate: datasource=github-releases depName=tombi-toml/tombi #}
+"aqua:tombi-toml/tombi" = "1.11.4"
+{#- renovate: datasource=github-releases depName=crate-ci/committed #}
+committed = "1.1.12"
+{#- renovate: datasource=github-releases depName=lycheeverse/lychee extractVersion=^lychee-v(?<version>.*)$ #}
+lychee = "0.24.2"
+{%- if using_ruff %}
+{#- renovate: datasource=github-releases depName=astral-sh/ruff #}
+ruff = "0.17.7"
+{%- endif %}
+{#- renovate: datasource=github-releases depName=rvben/rumdl #}
+rumdl = "0.3.11"
+{#- renovate: datasource=github-releases depName=koalaman/shellcheck #}
+shellcheck = "0.12.0"
+
+{#- Python tools take extra packages through `with`, not uvx_args: mise can lock `with`
+    along with the tool. mise passes uv the python pinned above, so each tool's
+    environment builds on it, as long as no option picks another; min_version covers
+    that, from 2026.10.4 (jdx/mise#14024), and `with`, from 2026.9.14. #}
+
+[tools."pipx:copier"]
+version = "9.19.1"
+with = ["jinja2-shell-extension==2.1.1"]
+{%- if is_template %}
+
+[tools."pipx:pytest"]
+version = "9.2.0"
+# pytest-github-actions-annotate-failures and pytest-azurepipelines report failures and
+# warnings as platform annotations (::error:: on GitHub, ##vso[task.logissue] on Azure
+# DevOps), detecting the CI from the environment it sets.
+with = [
+  "pyyaml==6.0.4",
+  "jinja2==3.1.6",
+  "jinja2-ansible-filters==1.3.2",
+  "pytest-xdist==3.9.0",
+{%- if using_github %}
+  "pytest-github-actions-annotate-failures==0.4.3",
+{%- elif using_azdo %}
+  "pytest-azurepipelines==1.0.5",
+{%- endif %}
+]
+{%- endif %}
+
+{%- if using_zensical %}
+
+# zensical.toml loads mike's plugin, so zensical runs from mike's environment: mike, the
+# Zensical-compatible fork that installs only from git, is the tool, and `expose` adds
+# zensical and puts its command on PATH. With zensical as the tool, mike would have to
+# go in its `with`, where a git source can't be locked. See
+# https://github.com/postmodern-templates/repo-template/issues/1460.
+[tools."pipx:git+https://github.com/squidfunk/mike.git"]
+version = "2.2.0+zensical-0.1.0"
+expose = ["zensical==0.1.5"]
+{%- endif %}

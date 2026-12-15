@@ -1,0 +1,26 @@
+{
+  "recommendations": [
+{%- if is_template %}
+    "astral-sh.ty",{% endif %}
+{%- if using_ruff %}
+    "charliermarsh.ruff",{% endif %}
+{%- if covers_github %}
+    "github.vscode-github-actions",{% endif %}
+    "hverlin.mise-vscode",
+    "maptz.regionfolder",
+{%- if covers_azdo %}
+    "ms-azure-devops.azure-pipelines",{% endif %}
+{%- if is_template %}
+    "ms-python.debugpy",
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "ms-python.vscode-python-envs",{% endif %}
+    "owenlamont.ryl",
+    "redhat.vscode-yaml",
+    "rvben.rumdl",
+{%- if is_template %}
+    "samuelcolvin.jinjahtml",{% endif %}
+    "tekumara.typos-vscode",
+    "tombi-toml.tombi"
+  ]
+}

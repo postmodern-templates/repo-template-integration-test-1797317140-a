@@ -1,0 +1,20 @@
+{
+  "recommendations": [
+    "astral-sh.ty",
+    "charliermarsh.ruff",
+    "github.vscode-github-actions",
+    "hverlin.mise-vscode",
+    "maptz.regionfolder",
+    "ms-azure-devops.azure-pipelines",
+    "ms-python.debugpy",
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "ms-python.vscode-python-envs",
+    "owenlamont.ryl",
+    "redhat.vscode-yaml",
+    "rvben.rumdl",
+    "samuelcolvin.jinjahtml",
+    "tekumara.typos-vscode",
+    "tombi-toml.tombi"
+  ]
+}

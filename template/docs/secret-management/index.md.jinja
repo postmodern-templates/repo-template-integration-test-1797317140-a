@@ -1,0 +1,33 @@
+# Secret Management
+
+CI never keeps credentials in the repo: it reads them at run time from a secret store. This
+project's CI reads the secrets below;
+[Secrets and Tokens](../reference/token-permissions.md#secrets) says what each one is for and
+how to get its value.
+
+| Secret | Read by |
+| --- | --- |
+| `APPRISE_URL` | {% if is_template %}Monthly Maintenance, to notify when a template update is available; on Azure DevOps, also its Renovate job and the docs pipeline{% elif using_github %}Monthly Maintenance, to notify when a template update is available{% else %}Monthly Maintenance (its Copier update check and Renovate job){% if zensical_repo %} and the docs pipeline{% endif %}, to send notifications{% endif %} |
+{%- if covers_azdo %}
+| `GITHUB_COM_TOKEN` | {% if is_template %}(Azure DevOps only) {% endif %}Every pipeline, for github.com downloads and lookups |
+{%- endif %}
+{%- if covers_github and (is_template or code_coverage) %}
+| `CODECOV_TOKEN` | {% if is_template %}(GitHub with `code_coverage` only) {% endif %}PR Validation, to upload coverage |
+{%- endif %}
+
+## Where CI Reads Them
+{% if is_template %}
+The [`secrets_store`](../reference/template-questions.md#secrets_store-platform-secrets-azure-key-vault)
+answer picks where CI reads its secrets:
+
+- [Platform Secrets](platform-secrets.md) (the default): GitHub Actions secrets or Azure
+  Pipelines secret variables, which `mise run provision-secrets` sets.
+- [Azure Key Vault](azure-key-vault.md): a vault CI reads at run time through a federated
+  identity, so neither platform stores an Azure credential.
+{%- elif using_key_vault %}
+This project reads them from an Azure Key Vault at run time: see
+[Azure Key Vault](azure-key-vault.md).
+{%- else %}
+This project reads them from {% if using_github %}GitHub Actions secrets{% else %}Azure Pipelines
+secret variables{% endif %}: see [Platform Secrets](platform-secrets.md).
+{%- endif %}

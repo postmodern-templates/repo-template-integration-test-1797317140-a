@@ -1,0 +1,258 @@
+name: "Maint (Auto): Monthly Maintenance"
+
+on:
+  schedule:
+    - cron: 0 18 1 * * # 1st of each month at 6pm UTC
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Job to run"
+        type: choice
+        default: all
+        options:
+          - all
+          - copier_update_check
+          - repo_health_check
+          - abandoned_dependencies
+
+env:
+  MISE_ENV: ci
+
+# Independent jobs, so one failing doesn't skip the others. A scheduled run has no
+# inputs, so it runs every job.
+jobs:
+  copier-update-check:
+    if: github.event_name == 'schedule' || contains(fromJSON('["all", "copier_update_check"]'), inputs.job)
+    name: Copier Update Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # Ensures tags are checked out
+      - name: Validate Secrets Exist
+        uses: ./.github/actions/require-secrets
+        with:
+          secrets: |
+            APPRISE_URL=${{ secrets.APPRISE_URL }}
+      - name: Check for Copier Template Updates
+        id: copier
+        uses: natescherer/copier-action@b1ee418e5ee2e4334fc26094b9e84be3b93112ac # v0
+        with:
+          subcommand: check-update
+          answers-file: .config/copier-answers.yml
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5
+        with:
+          version: 2026.12.7 # jdx/mise
+      - name: Notify if Update is Available
+        if: steps.copier.outputs.check-update_update_available == 'true'
+        shell: bash
+        env:
+          APPRISE_URL: ${{ secrets.APPRISE_URL }}
+          CURRENT_VERSION: ${{ steps.copier.outputs.check-update_current_version }}
+          LATEST_VERSION: ${{ steps.copier.outputs.check-update_latest_version }}
+        run: |
+          mise x -- apprise -i html \
+            -t "$GITHUB_REPOSITORY Template Update Available" \
+            -b "Repository $GITHUB_REPOSITORY has a new template update available.<br><br>Current version is $CURRENT_VERSION, latest version is $LATEST_VERSION." \
+            "$APPRISE_URL"
+  repo-health-check:
+    if: github.event_name == 'schedule' || contains(fromJSON('["all", "repo_health_check"]'), inputs.job)
+    name: Repo Health Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5
+        with:
+          version: 2026.12.7 # jdx/mise
+      - name: Check for Broken Links
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: mise x -- lychee --no-progress -c .config/lychee.toml .
+      # Fails on any OSV.dev advisory against a tool version mise.toml or mise.ci.toml
+      # pins, including tools Renovate's vulnerability alerts don't cover, and on an
+      # advisory with no fixed release yet. Runs even when the link check fails.
+      - name: Check Tools for Vulnerabilities
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: mise audit
+  abandoned-dependencies:
+    # Opens an issue for each dependency that looks abandoned: its GitHub repository
+    # is archived, its registry marks it deprecated, or it has had no release for
+    # longer than Renovate's abandonmentThreshold (a year, from renovate.json's
+    # abandonments:recommended preset). Renovate looks up every dependency; gh then
+    # checks each source repository on GitHub. Each issue carries a hidden marker
+    # naming its finding. The job never opens a second issue for a marker, so closing
+    # one keeps that dependency as it is, and it closes its own open issues once their
+    # finding no longer holds, leaving any it couldn't check this run.
+    if: github.event_name == 'schedule' || contains(fromJSON('["all", "abandoned_dependencies"]'), inputs.job)
+    name: Abandoned Dependencies
+    runs-on: ubuntu-latest
+    # A cold install of Renovate plus a lookup of every dependency can exceed 15 minutes.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5
+        with:
+          version: 2026.12.7 # jdx/mise
+      # The token lets Renovate look up GitHub-hosted dependencies, which it skips
+      # without one; it needs only read access to public repositories.
+      - name: Look Up Dependencies with Renovate
+        shell: bash
+        env:
+          LOG_LEVEL: warn
+          RENOVATE_GITHUB_COM_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RENOVATE_REPORT_TYPE: file
+          RENOVATE_REPORT_PATH: ${{ runner.temp }}/renovate-report.json
+        run: mise run renovate-lookup
+      - name: Open and Close Issues
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          jq() { mise x -- jq "$@"; }
+          report=$RUNNER_TEMP/renovate-report.json
+          marker=abandoned-dependency
+
+          # One entry per dependency in each file. Its GitHub repository is its source
+          # URL, or for GitHub datasources, its package name. isAbandoned is null when
+          # Renovate has no release dates for it, as for a dependency it skips.
+          deps=$(jq -c '
+            def repo:
+              if (.sourceUrl // "" | test("^https?://github\\.com/")) then .sourceUrl
+              elif (.datasource // "" | test("^github-(tags|releases|release-attachments)$")) then "https://github.com/\(.packageName)"
+              elif .datasource == "git-refs" and (.packageName // "" | test("^https://github\\.com/")) then .packageName
+              else empty end
+              | sub("^https?://github\\.com/"; "") | sub("\\.git$"; "") | split("/")[0:2] | join("/");
+            [.repositories[].packageFiles[][] | .packageFile as $file | .deps[]
+              | {file: $file, depName, datasource, skipReason,
+                 package: "\(.datasource)/\(.packageName // .depName)",
+                 repo: ([repo][0] // null),
+                 isAbandoned, mostRecentTimestamp, deprecationMessage,
+                 warnings: [.warnings[]?.message]}]' "$report")
+          if [ "$(jq length <<<"$deps")" -eq 0 ]; then
+            echo "Renovate's report lists no dependencies" >&2
+            exit 1
+          fi
+
+          # Which repositories are archived. A failed check leaves one unknown, and
+          # fails the job at the end.
+          archived=() failed=() errors=()
+          while read -r repo; do
+            if state=$(gh api "repos/$repo" --jq .archived 2>"$RUNNER_TEMP/gh-error"); then
+              if [ "$state" = true ]; then archived+=("$repo"); fi
+            else
+              failed+=("$repo")
+              errors+=("$repo: $(tr '\n' ' ' <"$RUNNER_TEMP/gh-error")")
+            fi
+          done < <(jq -r '[.[].repo // empty] | unique_by(ascii_downcase)[]' <<<"$deps")
+          list() { printf '%s\n' "$@" | jq -R 'select(length > 0) | ascii_downcase' | jq -s .; }
+
+          # The findings, one per issue, keyed "kind:name". "keep" holds the keys whose
+          # open issues stay open though they have no finding this run: those it
+          # couldn't check, and those a stronger finding covers (archived, then
+          # deprecated, then abandoned).
+          result=$(jq -c --argjson archived "$(list "${archived[@]}")" --argjson failed "$(list "${failed[@]}")" '
+            def uses: [.[] | "`\(.file)`: \(.depName)"] | unique;
+            map(. + {repoKey: (.repo // "" | ascii_downcase)}
+              | . + {archived: (.repoKey as $r | $r != "" and ($archived | index($r)) != null),
+                     unknownRepo: (.repoKey as $r | $r != "" and ($failed | index($r)) != null)})
+            | {
+                findings: (
+                  [map(select(.archived)) | group_by(.repoKey)[]
+                    | {key: "archived:\(.[0].repoKey)",
+                       title: "Dependency repository archived: \(.[0].repo)",
+                       text: "[\(.[0].repo)](https://github.com/\(.[0].repo)) is archived, so it gets no more fixes or releases.",
+                       uses: uses}]
+                  + [map(select(.deprecationMessage and (.archived | not))) | group_by(.package)[]
+                    | {key: "deprecated:\(.[0].package)",
+                       title: "Dependency deprecated: \(.[0].depName)",
+                       text: "\(.[0].depName) (\(.[0].datasource)) is deprecated:\n\n\(.[0].deprecationMessage | split("\n") | map("> " + .) | join("\n"))",
+                       uses: uses}]
+                  + [map(select(.isAbandoned == true and (.archived | not) and (.deprecationMessage | not))) | group_by(.package)[]
+                    | {key: "abandoned:\(.[0].package)",
+                       title: "Dependency abandoned: \(.[0].depName)",
+                       text: "\(.[0].depName) (\(.[0].datasource)) has had no release since \(.[0].mostRecentTimestamp[0:10]), longer than Renovate'"'"'s abandonmentThreshold.",
+                       uses: uses}]),
+                keep: (
+                  [.[] | select(.unknownRepo) | "archived:\(.repoKey)"]
+                  + [.[] | select(.archived) | "deprecated:\(.package)", "abandoned:\(.package)"]
+                  + [.[] | select(.deprecationMessage) | "abandoned:\(.package)"]
+                  + [.[] | select(.isAbandoned == null) | "deprecated:\(.package)", "abandoned:\(.package)"]
+                  | unique),
+                lookupFailures: [.[] | .warnings[]] | unique,
+                noRepo: [.[] | select(.repo == null and .skipReason == null) | "`\(.file)`: \(.depName) (\(.datasource))"] | unique,
+                deps: (map(.package) | unique | length),
+                dated: (map(select(.isAbandoned != null) | .package) | unique | length),
+                repos: ([.[].repoKey | select(. != "")] | unique | length)
+              }' <<<"$deps")
+
+          {
+            echo "## Abandoned Dependencies"
+            echo
+            jq -r '"Checked \(.deps) dependencies, \(.dated) of them with release dates, and \(.repos) GitHub repositories.", ""' <<<"$result"
+            jq -r 'if .findings == [] then "Nothing looks abandoned."
+              else .findings[] | "- **\(.title)**, used by:", (.uses[] | "  - \(.)") end' <<<"$result"
+            if [ "${#errors[@]}" -gt 0 ]; then
+              printf '\n### Repositories It Could Not Check\n\n'
+              printf -- '- %s\n' "${errors[@]}"
+            fi
+            jq -r 'if .lookupFailures != [] then "", "### Failed Renovate Lookups", "", (.lookupFailures[] | "- \(.)") else empty end' <<<"$result"
+            jq -r 'if .noRepo != [] then "", "### No GitHub Repository to Check", "", (.noRepo[] | "- \(.)") else empty end' <<<"$result"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+          # This job's issues, by the key in their marker. Issues take the bot's login as
+          # author; the app/ form matches only PRs.
+          declare -A known=() open=()
+          while IFS=$'\t' read -r key number state; do
+            known[$key]=1
+            if [ "$state" = OPEN ]; then open[$key]=$number; fi
+          done < <(gh issue list --state all --author 'github-actions[bot]' --limit 1000 --json number,state,body \
+            --jq ".[] | (.body | capture(\"<!-- $marker: (?<k>[^ ]+) -->\").k // empty) as \$k | [\$k, .number, .state] | @tsv")
+
+          while read -r finding; do
+            key=$(jq -r .key <<<"$finding")
+            if [ -n "${known[$key]:-}" ]; then continue; fi
+            gh issue create --title "$(jq -r .title <<<"$finding")" --body "$(jq -r --arg marker "$marker" '
+              "<!-- \($marker): \(.key) -->", .text, "", "This repository uses it in:", "", (.uses[] | "- \(.)"), "",
+              "Replace it, or close this issue to keep it as it is. Monthly Maintenance will not open another issue for it."' <<<"$finding")"
+          done < <(jq -c '.findings[]' <<<"$result")
+
+          for key in "${!open[@]}"; do
+            if jq -e --arg k "$key" '(.findings | map(.key) | index($k)) != null or (.keep | index($k)) != null' <<<"$result" >/dev/null; then
+              continue
+            fi
+            gh issue close "${open[$key]}" --reason completed \
+              --comment "The finding behind this issue (${key%%:*}) no longer holds, or this repository no longer uses the dependency."
+          done
+
+          if [ "${#errors[@]}" -gt 0 ] || jq -e '.lookupFailures != []' <<<"$result" >/dev/null; then
+            echo "Some dependencies could not be checked; see the job summary." >&2
+            exit 1
+          fi
+  workflow-keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: .github/actions
+      - name: Re-enable Workflow
+        uses: ./.github/actions/reenable-workflow

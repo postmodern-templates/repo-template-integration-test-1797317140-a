@@ -1,0 +1,60 @@
+name: Key Vault Secrets
+description: >-
+  Signs in to Azure with the workflow's OIDC token and exports the given secrets from the
+  vault that the key-vault-settings action names, as masked environment variables for the
+  job's later steps. Needs the repo checked out and the job's id-token: write permission.
+inputs:
+  secrets:
+    description: >-
+      Newline-separated names CI expects, such as APPRISE_URL. Each is read from the vault
+      secret that key-vault-settings maps it to, or by default its name with hyphens for
+      underscores, and exported as the environment variable of the same name.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: settings
+      uses: ./.github/actions/key-vault-settings
+    - shell: bash
+      env:
+        VAULT: {% raw %}${{ steps.settings.outputs.vault-name }}{% endraw %}
+        CLIENT_ID: {% raw %}${{ steps.settings.outputs.client-id }}{% endraw %}
+        TENANT_ID: {% raw %}${{ steps.settings.outputs.tenant-id }}{% endraw %}
+      run: |-
+        if [ -z "$VAULT" ] || [ -z "$CLIENT_ID" ] || [ -z "$TENANT_ID" ]; then
+          echo "::error file=.github/actions/key-vault-settings/action.yml,title=Missing Key Vault Setting::Set vault-name, client-id, and tenant-id in .github/actions/key-vault-settings/action.yml."
+          exit 1
+        fi
+    # Reading a secret by vault name needs no subscription, so the app needs only the
+    # Key Vault Secrets User role on the vault.
+    - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
+      with:
+        client-id: {% raw %}${{ steps.settings.outputs.client-id }}{% endraw %}
+        tenant-id: {% raw %}${{ steps.settings.outputs.tenant-id }}{% endraw %}
+        allow-no-subscriptions: true
+    - shell: bash
+      env:
+        SECRETS: {% raw %}${{ inputs.secrets }}{% endraw %}
+        SECRET_NAMES: {% raw %}${{ steps.settings.outputs.secret-names }}{% endraw %}
+        VAULT: {% raw %}${{ steps.settings.outputs.vault-name }}{% endraw %}
+      run: |-
+        missing=0
+        while read -r name; do
+          [ -z "$name" ] && continue
+          vault_name=$(sed -n "s/^$name=//p" <<< "$SECRET_NAMES" | head -n 1)
+          vault_name=${vault_name:-${name//_/-}}
+          if ! value=$(az keyvault secret show --vault-name "$VAULT" --name "$vault_name" --query value --output tsv) || [ -z "$value" ]; then
+            echo "::error title=Missing Secret::Key Vault secret '$vault_name' (for $name) is missing or empty in $VAULT, or this workflow's identity can't read it."
+            missing=1
+            continue
+          fi
+          while IFS= read -r line; do
+            [ -n "$line" ] && echo "::add-mask::$line"
+          done <<< "$value"
+          delimiter="EOF_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+          printf '%s<<%s\n%s\n%s\n' "$name" "$delimiter" "$value" "$delimiter" >> "$GITHUB_ENV"
+        done <<< "$SECRETS"
+        if [ "$missing" -eq 1 ]; then
+          echo "Erroring as one or more required secrets are missing!" >&2
+          exit 1
+        fi

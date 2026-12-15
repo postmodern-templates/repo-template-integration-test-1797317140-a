@@ -1,0 +1,30 @@
+# This project's Azure Key Vault settings, which the key-vault-secrets action reads: see the
+# Azure Key Vault section of the prerequisites docs.
+name: Key Vault Settings
+description: Holds this project's Azure Key Vault settings as outputs.
+outputs:
+  vault-name:
+    description: The vault's name, as in https://<name>.vault.azure.net.
+    value: ""
+  client-id:
+    description: >-
+      The client ID of the Entra app whose federated credentials trust this repo's workflows;
+      it needs the Key Vault Secrets User role on the vault. Not a secret.
+    value: ""
+  tenant-id:
+    description: The app's Entra tenant ID. Not a secret.
+    value: ""
+  secret-names:
+    description: >-
+      Each secret's name in the vault, one NAME=vault-name per line. A secret not listed
+      here reads its CI name with hyphens for underscores (APPRISE_URL reads APPRISE-URL).
+    value: |-
+{%- for name in key_vault_secrets %}
+      {{ name }}={{ name | replace('_', '-') }}
+{%- endfor %}
+runs:
+  using: composite
+  steps:
+    # An action needs a step; this one only holds the outputs above.
+    - shell: bash
+      run: ":"

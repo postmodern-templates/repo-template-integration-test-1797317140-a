@@ -1,0 +1,449 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "abandonments:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "schedule": [
+    "* * 1 * *"
+  ],
+  "prConcurrentLimit": 0,
+  "prHourlyLimit": 0,
+  "rebaseWhen": "conflicted",
+  "gitIgnoredAuthors": [
+    "41898282+github-actions[bot]@users.noreply.github.com"
+  ],
+  "minimumReleaseAge": "7 days",
+  "osvVulnerabilityAlerts": true,
+  "dependencyDashboard": {
+    "pinned": true,
+    "osvVulnerabilitySummary": "unresolved"
+  },
+  "commitMessageExtra": "to {{#if isPinDigest}}{{{newDigestShort}}}{{else}}{{#if isSingleVersion}}{{prettyNewVersion}}{{else}}{{#if newValue}}{{{newValue}}}{{else}}{{{newDigestShort}}}{{/if}}{{/if}}{{/if}}",
+  "commitBody": "{{#if (or (equals groupName 'linters') (equals groupName 'test dependencies'))}}{{#each upgrades}}{{#if (containsString packageFile 'template/')}}Dependency-Update: update {{{replace '^[a-z]+:' '' depName}}} to {{{prettyNewVersion}}}\n{{/if}}{{/each}}{{else if (equals groupName 'GitHub Actions')}}Dependency-Update: update GitHub Actions ({{#each (distinct (lookupArray upgrades 'depName'))}}{{#unless @first}}, {{/unless}}{{{this}}}{{/each}}){{else}}Dependency-Update: {{{replace '^[^:]*: ' '' commitMessage}}}{{/if}}",
+  "prFooter": "{{#if (or (equals groupName 'linters') (equals groupName 'test dependencies'))}}{{#each upgrades}}{{#if (containsString packageFile 'template/')}}Dependency-Update: update {{{replace '^[a-z]+:' '' depName}}} to {{{prettyNewVersion}}}\n{{/if}}{{/each}}{{else if (equals groupName 'GitHub Actions')}}Dependency-Update: update GitHub Actions ({{#each (distinct (lookupArray upgrades 'depName'))}}{{#unless @first}}, {{/unless}}{{{this}}}{{/each}}){{else}}Dependency-Update: {{{replace '^[^:]*: ' '' prTitle}}}{{/if}}",
+  "azure-pipelines": {
+    "enabled": true,
+    "managerFilePatterns": [
+      "/(^|/)(?:{%.*%})?\\.azurepipelines(?:{%.*%})?/.+\\.ya?ml(?:{%.*%})?(?:\\.jinja)?$/"
+    ]
+  },
+  "copier": {
+    "description": "Copier template updates are handled by the Monthly Maintenance workflow or pipeline's Copier Update Check job",
+    "enabled": false
+  },
+  "github-actions": {
+    "managerFilePatterns": [
+      "/(^|/)(?:{%.*%})?\\.github(?:{%.*%})?/workflows/.+\\.ya?ml(?:{%.*%})?(?:\\.jinja)?$/"
+    ]
+  },
+  "packageRules": [
+    {
+      "description": "Leave dependencies inherited from the parent template to its updates (the renovate_parent_dependencies answer)",
+      "matchFileNames": [
+        "mise.toml",
+        "mise.*.toml",
+        ".github/workflows/**",
+        ".github/actions/**",
+        ".azurepipelines/**",
+        "copier.yml",
+        "template/**"
+      ],
+      "matchPackageNames": [
+        "actions/cache",
+        "actions/checkout",
+        "actions/configure-pages",
+        "actions/deploy-pages",
+        "actions/upload-pages-artifact",
+        "apprise",
+        "aqua:cli/cli",
+        "aqua:crate-ci/typos",
+        "aqua:j178/prek",
+        "aqua:jdx/jactionlint",
+        "aqua:owenlamont/ryl",
+        "aqua:tombi-toml/tombi",
+        "astral-sh/ruff",
+        "astral-sh/uv",
+        "azure/login",
+        "AzureKeyVault",
+        "Cache",
+        "cli/cli",
+        "codecov/codecov-action",
+        "committed",
+        "copier",
+        "crate-ci/committed",
+        "crate-ci/typos",
+        "github:knope-dev/knope",
+        "github:noirbizarre/gh-settings",
+        "j178/prek",
+        "jdx/jactionlint",
+        "jdx/mise",
+        "jdx/mise-action",
+        "jinja2",
+        "jinja2-ansible-filters",
+        "jinja2-shell-extension",
+        "JoshuaKGoldberg/all-contributors-auto-action",
+        "jq",
+        "jqlang/jq",
+        "knope-dev/knope",
+        "koalaman/shellcheck",
+        "lychee",
+        "lycheeverse/lychee",
+        "natescherer/copier-action",
+        "node",
+        "noirbizarre/gh-settings",
+        "npm:renovate",
+        "owenlamont/ryl",
+        "peter-evans/create-pull-request",
+        "peter-evans/enable-pull-request-automerge",
+        "pipx:apprise",
+        "pipx:copier",
+        "pipx:pytest",
+        "PublishCodeCoverageResults",
+        "pytest",
+        "pytest-azurepipelines",
+        "pytest-github-actions-annotate-failures",
+        "pytest-xdist",
+        "python",
+        "python/cpython",
+        "pyyaml",
+        "renovate",
+        "ruff",
+        "rumdl",
+        "rvben/rumdl",
+        "shellcheck",
+        "squidfunk/mike",
+        "tombi-toml/tombi",
+        "uv",
+        "zensical"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Group apprise",
+      "matchPackageNames": [
+        "apprise",
+        "pipx:apprise"
+      ],
+      "groupName": "apprise"
+    },
+    {
+      "description": "Group cli",
+      "matchPackageNames": [
+        "cli/cli",
+        "aqua:cli/cli"
+      ],
+      "groupName": "cli"
+    },
+    {
+      "description": "Group committed",
+      "matchPackageNames": [
+        "committed",
+        "crate-ci/committed"
+      ],
+      "groupName": "committed"
+    },
+    {
+      "description": "Group copier",
+      "matchPackageNames": [
+        "copier",
+        "pipx:copier"
+      ],
+      "groupName": "copier"
+    },
+    {
+      "description": "Group jactionlint",
+      "matchPackageNames": [
+        "jdx/jactionlint",
+        "aqua:jdx/jactionlint"
+      ],
+      "groupName": "jactionlint"
+    },
+    {
+      "description": "Group knope",
+      "matchPackageNames": [
+        "knope-dev/knope"
+      ],
+      "groupName": "knope"
+    },
+    {
+      "description": "Group lychee",
+      "matchPackageNames": [
+        "lychee",
+        "lycheeverse/lychee"
+      ],
+      "groupName": "lychee"
+    },
+    {
+      "description": "Group prek",
+      "matchPackageNames": [
+        "j178/prek",
+        "aqua:j178/prek"
+      ],
+      "groupName": "prek"
+    },
+    {
+      "description": "Group pytest",
+      "matchPackageNames": [
+        "pytest",
+        "pipx:pytest"
+      ],
+      "groupName": "pytest"
+    },
+    {
+      "description": "Group renovate",
+      "matchPackageNames": [
+        "renovate",
+        "npm:renovate"
+      ],
+      "groupName": "renovate"
+    },
+    {
+      "description": "Group ruff",
+      "matchPackageNames": [
+        "ruff",
+        "astral-sh/ruff"
+      ],
+      "groupName": "ruff"
+    },
+    {
+      "description": "Group rumdl",
+      "matchPackageNames": [
+        "rumdl",
+        "rvben/rumdl"
+      ],
+      "groupName": "rumdl"
+    },
+    {
+      "description": "Group ryl",
+      "matchPackageNames": [
+        "owenlamont/ryl",
+        "aqua:owenlamont/ryl"
+      ],
+      "groupName": "ryl"
+    },
+    {
+      "description": "Group shellcheck",
+      "matchPackageNames": [
+        "shellcheck",
+        "koalaman/shellcheck"
+      ],
+      "groupName": "shellcheck"
+    },
+    {
+      "description": "Group tombi",
+      "matchPackageNames": [
+        "tombi-toml/tombi",
+        "aqua:tombi-toml/tombi"
+      ],
+      "groupName": "tombi"
+    },
+    {
+      "description": "Group typos",
+      "matchPackageNames": [
+        "crate-ci/typos",
+        "aqua:crate-ci/typos"
+      ],
+      "groupName": "typos"
+    },
+    {
+      "description": "Group uv",
+      "matchPackageNames": [
+        "uv",
+        "astral-sh/uv"
+      ],
+      "groupName": "uv"
+    },
+    {
+      "description": "Leave git-sourced pipx tools to their custom manager, whose loose versioning can compare fork tags",
+      "matchManagers": ["mise"],
+      "matchDepNames": ["/^pipx:git\\+/"],
+      "enabled": false
+    },
+    {
+      "description": "Group GitHub Actions' minor, patch, and digest updates into one PR. The action depType leaves out mise-action's version input, which Renovate reads as jdx/mise and updates with mise's other pins",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["action"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "commitMessageExtra": "",
+      "groupName": "GitHub Actions"
+    },
+    {
+      "description": "Group the linters' minor and patch updates into one PR: a tool pin change runs every prek hook in PR Validation, so one passing run covers them all",
+      "matchPackageNames": [
+        "aqua:crate-ci/typos",
+        "aqua:j178/prek",
+        "aqua:jdx/jactionlint",
+        "aqua:owenlamont/ryl",
+        "aqua:tombi-toml/tombi",
+        "astral-sh/ruff",
+        "committed",
+        "crate-ci/committed",
+        "crate-ci/typos",
+        "j178/prek",
+        "jdx/jactionlint",
+        "koalaman/shellcheck",
+        "lychee",
+        "lycheeverse/lychee",
+        "owenlamont/ryl",
+        "ruff",
+        "rumdl",
+        "rvben/rumdl",
+        "shellcheck",
+        "tombi-toml/tombi"
+      ],
+      "matchUpdateTypes": ["minor", "patch"],
+      "commitMessageExtra": "",
+      "groupName": "linters"
+    },
+    {
+      "description": "Group the render-validation suite's minor and patch updates (pytest, its plugins, and the libraries it imports) into one PR, which the render tests exercise",
+      "matchFileNames": [
+        "mise.toml",
+        "template/mise.toml.jinja"
+      ],
+      "matchPackageNames": [
+        "jinja2",
+        "jinja2-ansible-filters",
+        "pipx:pytest",
+        "pytest",
+        "pytest-azurepipelines",
+        "pytest-github-actions-annotate-failures",
+        "pytest-xdist",
+        "pyyaml"
+      ],
+      "matchUpdateTypes": ["minor", "patch"],
+      "commitMessageExtra": "",
+      "groupName": "test dependencies"
+    },
+    {
+      "description": "Use standard major version numbers for Azure Pipelines",
+      "matchDatasources": ["azure-pipelines-tasks"],
+      "extractVersion": "^(?<version>\\d+)"
+    },
+    {
+      "description": "Exempt Azure Pipelines tasks from minimumReleaseAge, since their datasource has no release timestamps and would otherwise hold every update back",
+      "matchDatasources": ["azure-pipelines-tasks"],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "Skip each Python minor's first release (x.y.0) for the mise tool pin, since packages with compiled extensions often lack wheels for it, and keep that pin in its own PR",
+      "matchFileNames": [
+        "mise.toml",
+        "template/mise.toml.jinja"
+      ],
+      "matchPackageNames": [
+        "python",
+        "python/cpython"
+      ],
+      "allowedVersions": "!/^\\d+\\.\\d+\\.0$/",
+      "groupName": "Python (mise tool pin)",
+      "groupSlug": "mise-python"
+    }
+  ],
+  "customManagers": [
+    {
+      "description": "Manager for simple mise tools",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/mise\\..*toml(?:{%.*%})?\\.jinja/"
+      ],
+      "matchStrings": [
+        "{#[-]? renovate: datasource=(?<datasource>[a-z-.]+?) depName=(?<depName>[^\\s]+?)(?: (lookupName|packageName)=(?<packageName>[^\\s]+?))?(?: versioning=(?<versioning>[^\\s]+?))?(?: extractVersion=(?<extractVersion>[^\\s]+?))?(?: registryUrl=(?<registryUrl>[^\\s]+?))?\\s*-?#}\\s+[A-Za-z0-9_\\-\"':/]+\\s?=\\s?[\"'](?<currentValue>[^\"']*)[\"'].*"
+      ],
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver-coerced{{/if}}"
+    },
+    {
+      "description": "Manager for the knope mise tool pin: knope-dev/knope tags each crate separately (knope/vX.Y.Z), which the generic \"simple mise tools\" manager can't filter; extractVersionTemplate keeps only knope's tags",
+      "customType": "regex",
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "knope-dev/knope",
+      "extractVersionTemplate": "^knope/v(?<version>.*)$",
+      "managerFilePatterns": [
+        "/mise\\..*toml(?:{%.*%})?\\.jinja/"
+      ],
+      "matchStrings": [
+        "\"github:knope-dev/knope\"\\s*=\\s*\"knope/v(?<currentValue>[^\"]*)\""
+      ],
+      "versioningTemplate": "semver"
+    },
+    {
+      "description": "Manager for a Template project's own copier.yml min_copier_version pin",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)(?:{%.*%})?copier\\.yml(?:{%.*%})?(?:\\.jinja)?$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-.]+?) depName=(?<depName>[^\\s]+?)(?: versioning=(?<versioning>[^\\s]+?))?\\s*\\n_min_copier_version:\\s*[\"'](?<currentValue>[^\"']*)[\"']"
+      ],
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver-coerced{{/if}}"
+    },
+    {
+      "description": "Manager for pipx tools with options",
+      "customType": "regex",
+      "datasourceTemplate": "pypi",
+      "managerFilePatterns": [
+        "/mise\\..*toml(?:{%.*%})?\\.jinja/"
+      ],
+      "matchStrings": [
+        "\\[tools\\.\"?pipx:(?<depName>[A-Za-z0-9_.-]+)\"?\\]\\sversion = \"(?<currentValue>[^\\s]*)\""
+      ],
+      "versioningTemplate": "pep440"
+    },
+    {
+      "description": "Manager for git-sourced pipx tools; loose versioning, since a fork tag like 2.2.0+zensical-0.1.0 keeps its real version in build metadata, which semver ignores",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)(?:{%.*%})?mise(\\.\\w+)*\\.toml(?:{%.*%})?(\\.jinja)?$/"
+      ],
+      "matchStrings": [
+        "\\[tools\\.\"pipx:git\\+https://github\\.com/(?<packageName>[^/]+/[^\"]+)\\.git\"\\]\\s+version = \"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "loose"
+    },
+    {
+      "description": "Manager for the mise version pin in Azure Pipelines' install step, plus mise-action's in .jinja workflows (which the github-actions manager can't parse as YAML)",
+      "customType": "regex",
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "jdx/mise",
+      "extractVersionTemplate": "^v(?<version>.*)$",
+      "managerFilePatterns": [
+        "/(^|/)(?:{%.*%})?\\.azurepipelines(?:{%.*%})?/.+\\.ya?ml(?:{%.*%})?(?:\\.jinja)?$/",
+        "/(^|/)(?:{%.*%})?\\.github(?:{%.*%})?/workflows/.+\\.ya?ml(?:{%.*%})?\\.jinja$/"
+      ],
+      "matchStrings": [
+        "MISE_VERSION=v(?<currentValue>[^\\s]+)",
+        "version: (?<currentValue>\\d+\\.\\d+\\.\\d+) # jdx/mise"
+      ],
+      "versioningTemplate": "semver"
+    },
+    {
+      "description": "Manager for pipx tools' extra packages, pinned in their with and expose lists: the first pattern finds each list, the second each name==version in it",
+      "customType": "regex",
+      "datasourceTemplate": "pypi",
+      "managerFilePatterns": [
+        "/mise\\..*toml(?:\\.jinja)?/"
+      ],
+      "matchStringsStrategy": "recursive",
+      "matchStrings": [
+        "(?:with|expose) = \\[(?:[^\\]\"]|\"[^\"]*\")*\\]",
+        "\"(?<depName>[A-Za-z0-9_.-]+)(?:\\[[^\\]]*\\])?==(?<currentValue>[^\"\\s{]+)\""
+      ],
+      "versioningTemplate": "pep440"
+    },
+    {
+      "description": "Manager for npm-backed mise tools with options: the npm counterpart of \"Manager for pipx tools with options\", whose datasource is fixed to pypi",
+      "customType": "regex",
+      "datasourceTemplate": "npm",
+      "managerFilePatterns": [
+        "/mise\\..*toml(?:\\.jinja)?/"
+      ],
+      "matchStrings": [
+        "\\[tools\\.\"?npm:(?<depName>[A-Za-z0-9_.-]+)\"?\\]\\sversion = \"(?<currentValue>[^\\s]*)\""
+      ],
+      "versioningTemplate": "npm"
+    }
+  ]
+}

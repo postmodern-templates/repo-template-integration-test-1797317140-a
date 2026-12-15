@@ -1,0 +1,97 @@
+<p align="center">
+  <a href="https://github.com/copier-org/copier"><img alt="Copier" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/copier-org/copier/master/img/badge/badge-grayscale-inverted-border-purple.json"></a>
+  <a href="https://conventionalcommits.org"><img alt="Conventional Commits" src="https://img.shields.io/badge/Conventional%20Commits-1.0.0-%23FE5196?logo=conventionalcommits&logoColor=white"></a>
+  <a href="https://semver.org/"><img alt="SemVer 2.0.0" src="https://img.shields.io/badge/SemVer-2.0.0-1b1b1b?logo=semver&logoColor=white"></a>
+  <a href="https://renovatebot.com/"><img alt="Renovate" src="https://img.shields.io/badge/Renovate-enabled-1A1F6C?logo=renovatebot&logoColor=white"></a>
+  <a href="https://mise.jdx.dev/"><img alt="mise" src="https://img.shields.io/badge/mise-managed-b04a68?&labelColor=161111"></a>
+  {%- if is_public %}
+  <a href="#contributors"><img alt="All Contributors" src="https://img.shields.io/github/all-contributors/{{ github_repo_owner }}/{{ repo_name }}?color=ee8449"></a>
+  {%- endif %}
+</p>
+
+<div align="center">
+  <img src="docs/assets/images/readme-logo.png" alt="Logo" width="160" height="160">
+{%- if lifecycle_is_pre_stable %}
+
+  <!-- Don't edit/remove this yourself! This is managed by the 'lifecycle' Copier answer. -->
+
+  <table align="center"><tr><td>❗ Notice: This project is in a {{ lifecycle }} state and {% if lifecycle == "Pre-Alpha" or lifecycle == "Alpha" %}is not ready for public use{% else %}should be used with caution{% endif %}.</td></tr></table>
+{%- elif lifecycle == "Inactive" %}
+
+  <!-- Don't edit/remove this yourself! This is managed by the 'lifecycle' Copier answer. -->
+
+  <table align="center"><tr><td>⚡ Notice: This project is no longer under active development.</td></tr></table>
+{%- endif %}
+
+  <h3 align="center">{{ project_name }}</h3>
+
+  <p align="center">
+    {{ project_description }}
+  </p>
+</div>
+
+<p align="center">
+  <img src="docs/assets/images/readme-screenshot.png" alt="Screenshot">
+</p>
+
+## Documentation
+{%- if zensical_ghpages %}
+
+For detailed documentation, see [{{ docs_root }}]({{ docs_root }}).
+{%- endif %}
+{%- if zensical_repo %}
+
+For detailed documentation, clone this repo and open `docs-site/index.html`.
+{%- endif %}
+{%- if not using_zensical %}
+
+For detailed documentation, see [docs/](docs/index.md).
+{%- endif %}
+
+{%- if is_public %}
+
+## Questions/Comments
+
+Ask a question by opening an issue with the **Question** form.
+
+## Contributing/Bug Reporting
+
+Contributions and bug reports are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Contributors
+
+<!-- spell-checker:disable -->
+<!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
+<!-- prettier-ignore-start -->
+<!-- markdownlint-disable -->
+{%- if not project_initialized and using_github %}
+{#- Escapes the name as @all-contributors/cli does, so the bot's next run leaves the row as is. #}
+{%- set contributor_name = author_name | replace('|', '&#124;') | replace('"', '&quot;') %}
+<table>
+  <tbody>
+    <tr>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/{{ github_username }}"><img src="https://avatars.githubusercontent.com/{{ github_username }}?v=4&size=100" width="100px" height="100px" alt="{{ contributor_name }}"/><br /><sub><b>{{ contributor_name }}</b></sub></a><br /><a href="https://github.com/{{ github_repo_owner }}/{{ repo_name }}/commits?author={{ github_username }}" title="Code">💻</a> <a href="#maintenance-{{ github_username }}" title="Maintenance">🚧</a> <a href="https://github.com/{{ github_repo_owner }}/{{ repo_name }}/commits?author={{ github_username }}" title="Documentation">📖</a> <a href="#infra-{{ github_username }}" title="Infrastructure (Hosting, Build-Tools, etc)">🚇</a> <a href="https://github.com/{{ github_repo_owner }}/{{ repo_name }}/commits?author={{ github_username }}" title="Tests">⚠️</a></td>
+    </tr>
+  </tbody>
+</table>
+{%- endif %}
+
+<!-- markdownlint-restore -->
+<!-- prettier-ignore-end -->
+
+<!-- ALL-CONTRIBUTORS-LIST:END -->
+<!-- spell-checker:enable -->
+
+This project follows the [all-contributors](https://allcontributors.org) specification.
+Contributions of any kind are welcome.
+{%- if using_mit %}
+
+## License
+
+This project is licensed under the MIT License; see [LICENSE](LICENSE).
+{%- endif %}
+{%- endif %}
+
+## Repository Template
+
+This repository is based on the [{{ parent_template_name }}]({{ parent_template_url }}).

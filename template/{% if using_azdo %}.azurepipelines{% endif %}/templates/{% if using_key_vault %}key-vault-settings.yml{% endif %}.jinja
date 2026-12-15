@@ -1,0 +1,13 @@
+# This project's Azure Key Vault settings: a variables template, which each pipeline job that
+# reads a secret includes. See the Azure Key Vault section of the prerequisites docs.
+variables:
+  # The vault's name, as in https://<name>.vault.azure.net.
+  KEY_VAULT_NAME: ""
+  # The Azure Resource Manager service connection (workload identity federation) that
+  # reads the vault; its identity needs the Key Vault Secrets User role on the vault.
+  KEY_VAULT_SERVICE_CONNECTION: ""
+  # Each secret's name in the vault. A secret not listed here reads its CI name with
+  # hyphens for underscores (APPRISE_URL reads APPRISE-URL).
+{%- for name in key_vault_secrets %}
+  KEY_VAULT_SECRET_{{ name }}: {{ name | replace('_', '-') }}
+{%- endfor %}

@@ -1,0 +1,23 @@
+[tools]
+{%- if using_github %}
+{#- Used by Monthly Maintenance's abandoned dependencies check and, with releases, by
+   the release workflows to read .config/knope-*.json. GitHub-hosted runners ship jq,
+   but self-hosted ones aren't guaranteed to. #}
+{#- renovate: datasource=github-releases depName=jqlang/jq extractVersion=^jq-(?<version>\d+\.\d+\.\d+)$ #}
+jq = "1.8.2"
+{%- endif %}
+{%- if using_azdo %}
+{#- renovate: datasource=node-version depName=node versioning=node #}
+node = "26.15.0"
+{#- renovate: datasource=npm depName=renovate #}
+
+[tools."npm:renovate"]
+version = "45.32.5"
+# @yarnpkg/libzip@3.2.2 (a renovate transitive dependency) lost the provenance
+# attestation 3.2.0 had, so mise's trust policy refuses it; remove once
+# https://github.com/yarnpkg/berry/issues/7182 is fixed.
+trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"]
+{%- endif %}
+
+[tools."pipx:apprise"]
+version = "2.4.0"
