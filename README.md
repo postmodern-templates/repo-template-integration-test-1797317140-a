@@ -46,7 +46,7 @@ Contributions and bug reports are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md
 <table>
   <tbody>
     <tr>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/natescherer"><img src="https://avatars.githubusercontent.com/natescherer?v=4&size=100" width="100px" height="100px" alt="Nate Scherer"/><br /><sub><b>Nate Scherer</b></sub></a><br /><a href="https://github.com/postmodern-templates/repo-template-integration-test-1797317140-a/commits?author=natescherer" title="Code">💻</a> <a href="#maintenance-natescherer" title="Maintenance">🚧</a> <a href="https://github.com/postmodern-templates/repo-template-integration-test-1797317140-a/commits?author=natescherer" title="Documentation">📖</a> <a href="#infra-natescherer" title="Infrastructure (Hosting, Build-Tools, etc)">🚇</a> <a href="https://github.com/postmodern-templates/repo-template-integration-test-1797317140-a/commits?author=natescherer" title="Tests">⚠️</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/natescherer"><img src="https://avatars.githubusercontent.com/natescherer?v=4&size=100" width="100px" height="100px" alt="Nate Scherer"/><br /><sub><b>Nate Scherer</b></sub></a><br /><a href="#code-natescherer" title="Code">💻</a> <a href="#maintenance-natescherer" title="Maintenance">🚧</a> <a href="#doc-natescherer" title="Documentation">📖</a> <a href="#infra-natescherer" title="Infrastructure (Hosting, Build-Tools, etc)">🚇</a> <a href="#test-natescherer" title="Tests">⚠️</a> <a href="#ideas-natescherer" title="Ideas, Planning, & Feedback">🤔</a></td>
     </tr>
   </tbody>
 </table>
