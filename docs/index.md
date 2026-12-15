@@ -32,3 +32,5 @@ patches) and keeps local customizations.
 
 - **Ready to use this template?** Check the [Prerequisites](getting-started/prerequisites.md).
 - **Want to know what you get?** See [Features](reference/features.md).
+
+Integration test docs change.
