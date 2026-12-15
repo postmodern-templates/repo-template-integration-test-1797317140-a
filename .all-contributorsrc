@@ -12,8 +12,15 @@
         "maintenance",
         "doc",
         "infra",
-        "test"
+        "test",
+        "ideas"
       ]
     }
-  ]
+  ],
+  "files": [
+    "README.md"
+  ],
+  "commitType": "docs",
+  "commitConvention": "angular",
+  "contributorsPerLine": 7
 }
